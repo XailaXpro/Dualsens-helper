@@ -135,7 +135,7 @@ private fun BridgeScreen(activity: MainActivity) {
 }
 
 private fun findController(context: Context): String? {
-    return InputDevice.getDeviceIds().mapNotNull { id ->
+    return InputDevice.getDeviceIds().toList().mapNotNull { id ->
         val device = InputDevice.getDevice(id) ?: return@mapNotNull null
         val gamepad = device.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD
         val joystick = device.sources and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK
