@@ -37,6 +37,8 @@ private const val INPUT_PREFS = "controller_input"
 private const val LAST_KEY = "last_key"
 private const val LAST_ACTION = "last_action"
 private const val LAST_TIME = "last_time"
+internal const val JUMP_KEY = "jump_key_code"
+internal const val CAPTURE_JUMP = "capture_jump_button"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,6 +59,8 @@ private fun BridgeScreen(activity: MainActivity) {
     var lastKey by remember { mutableStateOf("Пока нет нажатий") }
     var lastAction by remember { mutableStateOf("") }
     var lastTime by remember { mutableLongStateOf(0L) }
+    var jumpKey by remember { mutableIntStateOf(KeyEvent.KEYCODE_BUTTON_A) }
+    var capturePending by remember { mutableStateOf(false) }
     val connected = controllerName != null
 
     LaunchedEffect(Unit) {
@@ -64,6 +68,8 @@ private fun BridgeScreen(activity: MainActivity) {
             controllerName = findController(activity)
             serviceEnabled = isServiceEnabled(activity)
             val prefs = activity.getSharedPreferences(INPUT_PREFS, Context.MODE_PRIVATE)
+            jumpKey = prefs.getInt(JUMP_KEY, KeyEvent.KEYCODE_BUTTON_A)
+            capturePending = prefs.getBoolean(CAPTURE_JUMP, false)
             val time = prefs.getLong(LAST_TIME, 0L)
             if (time != lastTime) {
                 lastTime = time
@@ -114,6 +120,26 @@ private fun BridgeScreen(activity: MainActivity) {
                     Text(lastKey, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Text(if (lastAction == "DOWN") "НАЖАТИЕ ЗАРЕГИСТРИРОВАНО" else if (lastAction == "UP") "КНОПКА ОТПУЩЕНА" else "Нажимай кнопки на DualSense", color = if (lastAction.isNotEmpty()) Cyan else Color(0xFF9CA3AF), fontSize = 11.sp)
                     Text("Проверь по очереди крестовину, ✕ ○ □ △, L1/R1, Options и Create. Последнее событие появится здесь.", color = Color(0xFFB7BED1), fontSize = 12.sp)
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("НАСТРОЙКА УПРАВЛЕНИЯ", color = Cyan, fontSize = 11.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                    Text("Прыжок в Geometry Dash", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Сейчас назначено: \${keyName(jumpKey)}", color = Violet, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Button(
+                        onClick = {
+                            activity.getSharedPreferences(INPUT_PREFS, Context.MODE_PRIVATE)
+                                .edit().putBoolean(CAPTURE_JUMP, true).apply()
+                            capturePending = true
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = if (capturePending) Cyan else Color(0xFF343B59))
+                    ) {
+                        Text(if (capturePending) "НАЖМИ КНОПКУ НА DUALSENSE..." else "НАЗНАЧИТЬ КНОПКУ ПРЫЖКА")
+                    }
+                    Text("По умолчанию — ✕ Cross. Можно назначить □ Square, ○ Circle, △ Triangle или другую кнопку. Удержание назначенной кнопки повторяет прыжок.", color = Color(0xFFB7BED1), fontSize = 12.sp)
                 }
             }
 
