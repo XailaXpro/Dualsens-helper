@@ -3,18 +3,29 @@ package com.xailaxpro.dualsensebridge
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.os.Handler
+import android.os.Looper
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 
 /**
- * Records physical controller key events for the in-app tester and forwards
- * supported action buttons as screen taps. Android games still decide how
- * injected accessibility gestures are handled.
+ * Repeats short accessibility taps while the selected DualSense jump button is held.
+ * This is repeated touch injection, not a native virtual gamepad button hold.
  */
 class ControllerAccessibilityService : AccessibilityService() {
+    private val handler = Handler(Looper.getMainLooper())
+    private var jumpHeld = false
+    private val repeatJump = object : Runnable {
+        override fun run() {
+            if (!jumpHeld) return
+            tapGameArea()
+            handler.postDelayed(this, 110)
+        }
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
-    override fun onInterrupt() = Unit
+    override fun onInterrupt() = stopJump()
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
         val device = event.device
@@ -25,25 +36,36 @@ class ControllerAccessibilityService : AccessibilityService() {
         if (!fromController) return super.onKeyEvent(event)
 
         recordControllerKey(this, event)
-        if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return true
-
-        return when (event.keyCode) {
-            KeyEvent.KEYCODE_BUTTON_A,
-            KeyEvent.KEYCODE_BUTTON_B,
-            KeyEvent.KEYCODE_BUTTON_X,
-            KeyEvent.KEYCODE_BUTTON_Y,
-            KeyEvent.KEYCODE_BUTTON_L1,
-            KeyEvent.KEYCODE_BUTTON_R1,
-            KeyEvent.KEYCODE_BUTTON_L2,
-            KeyEvent.KEYCODE_BUTTON_R2,
-            KeyEvent.KEYCODE_BUTTON_THUMBL,
-            KeyEvent.KEYCODE_BUTTON_THUMBR,
-            KeyEvent.KEYCODE_DPAD_CENTER -> {
-                tapGameArea()
-                true
+        val prefs = getSharedPreferences("controller_input", MODE_PRIVATE)
+        if (prefs.getBoolean(CAPTURE_JUMP, false)) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                prefs.edit().putInt(JUMP_KEY, event.keyCode).putBoolean(CAPTURE_JUMP, false).apply()
             }
-            else -> false
+            return true
         }
+
+        val selectedJumpKey = prefs.getInt(JUMP_KEY, KeyEvent.KEYCODE_BUTTON_A)
+        if (event.keyCode != selectedJumpKey) return false
+
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> {
+                if (!jumpHeld && event.repeatCount == 0) startJump()
+            }
+            KeyEvent.ACTION_UP -> stopJump()
+        }
+        return true
+    }
+
+    private fun startJump() {
+        jumpHeld = true
+        tapGameArea()
+        handler.removeCallbacks(repeatJump)
+        handler.postDelayed(repeatJump, 110)
+    }
+
+    private fun stopJump() {
+        jumpHeld = false
+        handler.removeCallbacks(repeatJump)
     }
 
     private fun tapGameArea() {
