@@ -150,7 +150,7 @@ private fun BridgeScreen(activity: MainActivity) {
                         Text("Geometry Dash", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         Text("ПРОФИЛЬ 01", color = Violet, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
-                    Text("Кнопки действия отправляют касание в игровую область. В Geometry Dash основное действие — прыжок.", color = Color(0xFFB7BED1), fontSize = 12.sp)
+                    Text("Цель следующего этапа — виртуальный Xbox HID: корректные DOWN/UP, аналоговые оси и переназначение кнопок для всех режимов Geometry Dash.", color = Color(0xFFB7BED1), fontSize = 12.sp)
                 }
             }
 
