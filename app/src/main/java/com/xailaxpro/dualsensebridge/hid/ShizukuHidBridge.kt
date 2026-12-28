@@ -9,13 +9,9 @@ import com.xailaxpro.dualsensebridge.BuildConfig
 import com.xailaxpro.dualsensebridge.IVirtualPad
 import rikka.shizuku.Shizuku
 
-/**
- * Lifecycle for the privileged virtual HID service. Call init() from Application/Activity,
- * then requestAccess() and startVirtualPad() from explicit user actions.
- */
+/** Starts the /dev/uhid owner inside Shizuku's shell-UID user-service process. */
 object ShizukuHidBridge {
     private const val REQUEST_CODE = 4701
-    private lateinit var app: Context
     @Volatile private var remote: IVirtualPad? = null
     @Volatile private var bound = false
     @Volatile private var startPending = false
@@ -33,9 +29,15 @@ object ShizukuHidBridge {
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             remote = binder?.let { IVirtualPad.Stub.asInterface(it) }
-            status = if (remote != null) "Привилегированная служба подключена" else "Не удалось подключить службу"
-            if (remote != null && startPending) createDevice()
+            if (remote == null) {
+                status = "Не удалось подключить Shizuku-службу"
+            } else if (startPending) {
+                createDevice()
+            } else {
+                status = "Привилегированная служба подключена"
+            }
         }
+
         override fun onServiceDisconnected(name: ComponentName?) {
             remote = null
             bound = false
@@ -44,8 +46,7 @@ object ShizukuHidBridge {
     }
 
     fun init(context: Context) {
-        app = context.applicationContext
-        Shizuku.addBinderReceivedListenerSticky { status = "Shizuku доступен" }
+        Shizuku.addBinderReceivedListenerSticky { refresh() }
         Shizuku.addBinderDeadListener {
             remote = null
             bound = false
@@ -65,7 +66,9 @@ object ShizukuHidBridge {
                 Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED -> "Нужно разрешение Shizuku"
                 else -> "Shizuku готов"
             }
-        } catch (t: Throwable) { "Ошибка Shizuku: ${t.message}" }
+        } catch (t: Throwable) {
+            "Ошибка Shizuku: ${t.message}"
+        }
         return status
     }
 
@@ -86,28 +89,49 @@ object ShizukuHidBridge {
                 startPending = true
                 Shizuku.bindUserService(args, connection)
                 bound = true
-                return true
+                true
+            } else {
+                createDevice()
             }
-            return createDevice()\n        } catch (t: Throwable) {\n            status = "Не удалось запустить HID: ${t.message}"\n            false\n        }\n    }\n\n    private fun createDevice(): Boolean {\n        val result = remote?.create(
-                "DualSense Bridge Virtual Gamepad", 0x1209, 0x5042, 0x0100, HidReport.descriptor()
-            ) ?: return false
-            status = if (result == 0) "Виртуальный геймпад создан" else "Ошибка /dev/uhid: errno $result"
-            result == 0
         } catch (t: Throwable) {
+            startPending = false
             status = "Не удалось запустить HID: ${t.message}"
             false
         }
     }
 
-    fun sendNeutral() { remote?.send(HidReport.encode()) }
+    private fun createDevice(): Boolean {
+        val result = try {
+            remote?.create(
+                "DualSense Bridge Virtual Gamepad",
+                0x1209,
+                0x5042,
+                0x0100,
+                HidReport.descriptor()
+            ) ?: return false
+        } catch (t: Throwable) {
+            status = "Ошибка службы HID: ${t.message}"
+            startPending = false
+            return false
+        }
+        startPending = false
+        status = if (result == 0) "Виртуальный геймпад создан" else "Ошибка /dev/uhid: errno $result"
+        return result == 0
+    }
+
+    fun sendNeutral() {
+        remote?.send(HidReport.encode())
+    }
 
     fun stopVirtualPad() {
         runCatching { remote?.close() }
         if (bound) runCatching { Shizuku.unbindUserService(args, connection, true) }
         remote = null
         bound = false
+        startPending = false
         status = "Виртуальный геймпад выключен"
     }
 
-    fun diagnostics(): String = runCatching { remote?.diagnostics() ?: status }.getOrElse { it.message ?: "ошибка" }
+    fun diagnostics(): String =
+        runCatching { remote?.diagnostics() ?: status }.getOrElse { it.message ?: "ошибка" }
 }
