@@ -18,6 +18,7 @@ object ShizukuHidBridge {
     private lateinit var app: Context
     @Volatile private var remote: IVirtualPad? = null
     @Volatile private var bound = false
+    @Volatile private var startPending = false
     @Volatile var status: String = "Shizuku не запущен"
         private set
 
@@ -33,6 +34,7 @@ object ShizukuHidBridge {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             remote = binder?.let { IVirtualPad.Stub.asInterface(it) }
             status = if (remote != null) "Привилегированная служба подключена" else "Не удалось подключить службу"
+            if (remote != null && startPending) createDevice()
         }
         override fun onServiceDisconnected(name: ComponentName?) {
             remote = null
@@ -81,11 +83,12 @@ object ShizukuHidBridge {
         return try {
             if (remote == null && !bound) {
                 status = "Подключение виртуального HID…"
+                startPending = true
                 Shizuku.bindUserService(args, connection)
                 bound = true
                 return true
             }
-            val result = remote?.create(
+            return createDevice()\n        } catch (t: Throwable) {\n            status = "Не удалось запустить HID: ${t.message}"\n            false\n        }\n    }\n\n    private fun createDevice(): Boolean {\n        val result = remote?.create(
                 "DualSense Bridge Virtual Gamepad", 0x1209, 0x5042, 0x0100, HidReport.descriptor()
             ) ?: return false
             status = if (result == 0) "Виртуальный геймпад создан" else "Ошибка /dev/uhid: errno $result"
