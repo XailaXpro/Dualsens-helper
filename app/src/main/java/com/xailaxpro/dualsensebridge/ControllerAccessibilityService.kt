@@ -18,7 +18,7 @@ class ControllerAccessibilityService : AccessibilityService() {
                 (it.sources and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK)
         } ?: false
         if (!fromController) return super.onKeyEvent(event)
-        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_A && event.action == KeyEvent.ACTION_DOWN && !event.isAutoRepeat) {
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_A && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             val metrics = resources.displayMetrics
             val path = Path().apply { moveTo(metrics.widthPixels / 2f, metrics.heightPixels / 2f) }
             val gesture = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 45)).build()
