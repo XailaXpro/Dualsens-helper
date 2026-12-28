@@ -115,7 +115,13 @@ object ShizukuHidBridge {
             return false
         }
         startPending = false
-        status = if (result == 0) "Виртуальный геймпад создан" else "Ошибка /dev/uhid: errno $result"
+        if (result == 0) {
+            val inputStarted = runCatching { remote?.startInput() == true }.getOrDefault(false)
+            status = if (inputStarted) "Виртуальный HID создан; чтение DualSense запущено"
+                else "Виртуальный HID создан, но чтение контроллера не запустилось"
+        } else {
+            status = "Ошибка /dev/uhid: errno $result"
+        }
         return result == 0
     }
 
@@ -134,4 +140,8 @@ object ShizukuHidBridge {
 
     fun diagnostics(): String =
         runCatching { remote?.diagnostics() ?: status }.getOrElse { it.message ?: "ошибка" }
+
+    fun inputStatus(): String =
+        runCatching { remote?.inputStatus() ?: "Служба HID не подключена" }
+            .getOrElse { it.message ?: "ошибка чтения DualSense" }
 }
