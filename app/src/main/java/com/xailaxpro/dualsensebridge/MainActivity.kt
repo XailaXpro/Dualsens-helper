@@ -148,6 +148,31 @@ private fun BridgeScreen(activity: MainActivity) {
             }
 
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("ВИРТУАЛЬНЫЙ HID • SHIZUKU", color = Cyan, fontSize = 11.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                    Text(hidStatus, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Shizuku нужен для создания отдельного виртуального геймпада через /dev/uhid. Передача кнопок DualSense и аналоговых осей будет подключена следующим этапом.", color = Color(0xFFB7BED1), fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            ShizukuHidBridge.requestAccess()
+                            hidStatus = ShizukuHidBridge.status
+                        }, modifier = Modifier.weight(1f)) { Text("ДОСТУП") }
+                        Button(onClick = {
+                            ShizukuHidBridge.startVirtualPad()
+                            hidStatus = ShizukuHidBridge.status
+                        }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                            Text("СОЗДАТЬ HID")
+                        }
+                    }
+                    OutlinedButton(onClick = {
+                        ShizukuHidBridge.stopVirtualPad()
+                        hidStatus = ShizukuHidBridge.status
+                    }, modifier = Modifier.fillMaxWidth()) { Text("ОСТАНОВИТЬ ВИРТУАЛЬНЫЙ ГЕЙМПАД") }
+                    Text("Диагностика: ${ShizukuHidBridge.diagnostics()}", color = Color(0xFF9CA3AF), fontSize = 10.sp)
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("ИГРОВОЙ ПРОФИЛЬ", color = Cyan, fontSize = 11.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
