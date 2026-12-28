@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.InputDevice
 import android.view.KeyEvent
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -132,7 +133,15 @@ private fun BridgeScreen(activity: MainActivity) {
                     if (!serviceEnabled) activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                     else {
                         val launch = activity.packageManager.getLaunchIntentForPackage("com.robtopx.geometryjump")
-                        if (launch != null) activity.startActivity(launch)
+                        if (launch != null) {
+                            try {
+                                activity.startActivity(launch)
+                            } catch (error: Exception) {
+                                Toast.makeText(activity, "Не удалось открыть Geometry Dash: " + (error.localizedMessage ?: "ошибка Android"), Toast.LENGTH_LONG).show()
+                            }
+                        } else {
+                            Toast.makeText(activity, "Geometry Dash не найдена. Проверь, установлена ли игра.", Toast.LENGTH_LONG).show()
+                        }
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(58.dp),
