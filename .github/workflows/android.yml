@@ -2,7 +2,7 @@ name: Android debug APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "native-uhid-controller" ]
   workflow_dispatch:
 
 permissions:
