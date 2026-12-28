@@ -6,6 +6,7 @@ import android.hardware.input.InputManager
 import android.os.Bundle
 import android.provider.Settings
 import android.view.InputDevice
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -25,16 +26,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 private val Ink = Color(0xFF101322)
 private val Panel = Color(0xFF1C2238)
 private val Violet = Color(0xFF8B5CF6)
 private val Cyan = Color(0xFF38BDF8)
+private const val INPUT_PREFS = "controller_input"
+private const val LAST_KEY = "last_key"
+private const val LAST_ACTION = "last_action"
+private const val LAST_TIME = "last_time"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { BridgeScreen(this) }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (isControllerEvent(event)) recordControllerKey(this, event)
+        return super.dispatchKeyEvent(event)
     }
 }
 
@@ -42,13 +53,23 @@ class MainActivity : ComponentActivity() {
 private fun BridgeScreen(activity: MainActivity) {
     var controllerName by remember { mutableStateOf(findController(activity)) }
     var serviceEnabled by remember { mutableStateOf(isServiceEnabled(activity)) }
+    var lastKey by remember { mutableStateOf("Пока нет нажатий") }
+    var lastAction by remember { mutableStateOf("") }
+    var lastTime by remember { mutableLongStateOf(0L) }
     val connected = controllerName != null
 
     LaunchedEffect(Unit) {
         while (true) {
             controllerName = findController(activity)
             serviceEnabled = isServiceEnabled(activity)
-            kotlinx.coroutines.delay(1500)
+            val prefs = activity.getSharedPreferences(INPUT_PREFS, Context.MODE_PRIVATE)
+            val time = prefs.getLong(LAST_TIME, 0L)
+            if (time != lastTime) {
+                lastTime = time
+                lastKey = keyName(prefs.getInt(LAST_KEY, KeyEvent.KEYCODE_UNKNOWN))
+                lastAction = prefs.getString(LAST_ACTION, "") ?: ""
+            }
+            delay(250)
         }
     }
 
@@ -56,82 +77,125 @@ private fun BridgeScreen(activity: MainActivity) {
         background = Ink, surface = Panel, primary = Violet,
         secondary = Cyan, onBackground = Color.White, onSurface = Color.White
     )) {
-        Box(
+        Column(
             modifier = Modifier.fillMaxSize()
                 .background(Brush.verticalGradient(listOf(Color(0xFF171A32), Ink, Color(0xFF111827))))
-                .padding(22.dp)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("DUALSENSE", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                        Text("BRIDGE  •  ANDROID", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
-                    }
-                    Icon(Icons.Default.Gamepad, null, tint = Violet, modifier = Modifier.size(38.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("DUALSENSE", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    Text("BRIDGE  •  ANDROID", color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
                 }
-
-                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.BluetoothConnected, null, tint = Cyan)
-                            Spacer(Modifier.width(10.dp))
-                            Text("КОНТРОЛЛЕР", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                            Spacer(Modifier.weight(1f))
-                            Surface(color = if (connected) Color(0xFF164E3B) else Color(0xFF55312D), shape = RoundedCornerShape(50)) {
-                                Text(if (connected) "ПОДКЛЮЧЁН" else "НЕ НАЙДЕН", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 10.sp, color = Color.White)
-                            }
-                        }
-                        Text(controllerName ?: "Подключи DualSense по Bluetooth или USB", color = if (connected) Color.White else Color(0xFF9CA3AF), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Поиск устройств выполняется автоматически", color = Color(0xFF9CA3AF), fontSize = 12.sp)
-                    }
-                }
-
-                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("ИГРОВОЙ ПРОФИЛЬ", color = Cyan, fontSize = 11.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Geometry Dash", fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text("ПРОФИЛЬ 01", color = Violet, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Text("Кнопка Cross / A → касание экрана", color = Color(0xFFB7BED1), fontSize = 13.sp)
-                        Text("Начальная схема управления. Настройка и проверка на устройстве ещё впереди.", color = Color(0xFF8992AA), fontSize = 11.sp)
-                    }
-                }
-
-                Button(
-                    onClick = {
-                        if (!serviceEnabled) {
-                            activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                        } else {
-                            val launch = activity.packageManager.getLaunchIntentForPackage("com.robtopx.geometryjump")
-                            if (launch != null) activity.startActivity(launch)
-                        }
-                    },
-                    enabled = connected || !serviceEnabled,
-                    modifier = Modifier.fillMaxWidth().height(62.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Violet, disabledContainerColor = Color(0xFF34384C))
-                ) {
-                    Icon(Icons.Default.PowerSettingsNew, null)
-                    Spacer(Modifier.width(10.dp))
-                    Text(if (!serviceEnabled) "ВКЛЮЧИТЬ СЛУЖБУ" else "ЗАПУСТИТЬ GEOMETRY DASH", fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp)
-                }
-
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF182B3A)), shape = RoundedCornerShape(18.dp)) {
-                    Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Settings, null, tint = Cyan)
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(if (serviceEnabled) "Служба управления включена" else "Нужна одна настройка Android", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text(if (serviceEnabled) "Можно переходить к проверке управления" else "Разреши DualSense Bridge в специальных возможностях", color = Color(0xFFB7BED1), fontSize = 11.sp)
-                        }
-                    }
-                }
-
-                Text("DUALSENSE BRIDGE  •  EARLY ACCESS 0.1.0", color = Color(0xFF69738D), fontSize = 10.sp, letterSpacing = 1.sp)
+                Icon(Icons.Default.Gamepad, null, tint = Violet, modifier = Modifier.size(38.dp))
             }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.BluetoothConnected, null, tint = Cyan)
+                        Spacer(Modifier.width(9.dp))
+                        Text("КОНТРОЛЛЕР", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Spacer(Modifier.weight(1f))
+                        Surface(color = if (connected) Color(0xFF164E3B) else Color(0xFF55312D), shape = RoundedCornerShape(50)) {
+                            Text(if (connected) "ПОДКЛЮЧЁН" else "НЕ НАЙДЕН", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 10.sp)
+                        }
+                    }
+                    Text(controllerName ?: "Подключи DualSense по Bluetooth или USB", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Поиск устройств выполняется автоматически", color = Color(0xFF9CA3AF), fontSize = 12.sp)
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("ПРОВЕРКА КНОПОК", color = Cyan, fontSize = 11.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                    Text(lastKey, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(if (lastAction == "DOWN") "НАЖАТИЕ ЗАРЕГИСТРИРОВАНО" else if (lastAction == "UP") "КНОПКА ОТПУЩЕНА" else "Нажимай кнопки на DualSense", color = if (lastAction.isNotEmpty()) Cyan else Color(0xFF9CA3AF), fontSize = 11.sp)
+                    Text("Проверь по очереди крестовину, ✕ ○ □ △, L1/R1, Options и Create. Последнее событие появится здесь.", color = Color(0xFFB7BED1), fontSize = 12.sp)
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("ИГРОВОЙ ПРОФИЛЬ", color = Cyan, fontSize = 11.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Geometry Dash", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text("ПРОФИЛЬ 01", color = Violet, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("Кнопки действия отправляют касание в игровую область. В Geometry Dash основное действие — прыжок.", color = Color(0xFFB7BED1), fontSize = 12.sp)
+                }
+            }
+
+            Button(
+                onClick = {
+                    if (!serviceEnabled) activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    else {
+                        val launch = activity.packageManager.getLaunchIntentForPackage("com.robtopx.geometryjump")
+                        if (launch != null) activity.startActivity(launch)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(58.dp),
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Violet)
+            ) {
+                Icon(Icons.Default.PowerSettingsNew, null)
+                Spacer(Modifier.width(10.dp))
+                Text(if (!serviceEnabled) "ВКЛЮЧИТЬ СЛУЖБУ" else "ЗАПУСТИТЬ GEOMETRY DASH", fontWeight = FontWeight.ExtraBold)
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF182B3A)), shape = RoundedCornerShape(18.dp)) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Settings, null, tint = Cyan)
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(if (serviceEnabled) "Служба управления включена" else "Нужна настройка Android", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(if (serviceEnabled) "Тестируй кнопки выше перед запуском игры" else "Разреши DualSense Bridge в специальных возможностях", color = Color(0xFFB7BED1), fontSize = 11.sp)
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text("DUALSENSE BRIDGE  •  INPUT TEST BUILD", color = Color(0xFF69738D), fontSize = 10.sp, letterSpacing = 1.sp)
         }
     }
+}
+
+private fun isControllerEvent(event: KeyEvent): Boolean {
+    val device = event.device ?: return false
+    return !device.isVirtual && (
+        device.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
+        device.sources and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK
+    )
+}
+
+internal fun recordControllerKey(context: Context, event: KeyEvent) {
+    if (!isControllerEvent(event)) return
+    context.getSharedPreferences(INPUT_PREFS, Context.MODE_PRIVATE).edit()
+        .putInt(LAST_KEY, event.keyCode)
+        .putString(LAST_ACTION, if (event.action == KeyEvent.ACTION_DOWN) "DOWN" else "UP")
+        .putLong(LAST_TIME, System.currentTimeMillis())
+        .apply()
+}
+
+private fun keyName(code: Int): String = when (code) {
+    KeyEvent.KEYCODE_BUTTON_A -> "✕  Cross / A"
+    KeyEvent.KEYCODE_BUTTON_B -> "○  Circle / B"
+    KeyEvent.KEYCODE_BUTTON_X -> "□  Square / X"
+    KeyEvent.KEYCODE_BUTTON_Y -> "△  Triangle / Y"
+    KeyEvent.KEYCODE_BUTTON_L1 -> "L1"
+    KeyEvent.KEYCODE_BUTTON_R1 -> "R1"
+    KeyEvent.KEYCODE_BUTTON_L2 -> "L2"
+    KeyEvent.KEYCODE_BUTTON_R2 -> "R2"
+    KeyEvent.KEYCODE_BUTTON_START -> "OPTIONS / START"
+    KeyEvent.KEYCODE_BUTTON_SELECT -> "CREATE / SELECT"
+    KeyEvent.KEYCODE_BUTTON_THUMBL -> "L3"
+    KeyEvent.KEYCODE_BUTTON_THUMBR -> "R3"
+    KeyEvent.KEYCODE_DPAD_UP -> "D-PAD ↑"
+    KeyEvent.KEYCODE_DPAD_DOWN -> "D-PAD ↓"
+    KeyEvent.KEYCODE_DPAD_LEFT -> "D-PAD ←"
+    KeyEvent.KEYCODE_DPAD_RIGHT -> "D-PAD →"
+    KeyEvent.KEYCODE_DPAD_CENTER -> "D-PAD CENTER"
+    else -> KeyEvent.keyCodeToString(code)
 }
 
 private fun findController(context: Context): String? {
