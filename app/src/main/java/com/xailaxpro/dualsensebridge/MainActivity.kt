@@ -139,7 +139,7 @@ private fun BridgeScreen(activity: MainActivity) {
                     ) {
                         Text(if (capturePending) "НАЖМИ КНОПКУ НА DUALSENSE..." else "НАЗНАЧИТЬ КНОПКУ ПРЫЖКА")
                     }
-                    Text("По умолчанию — ✕ Cross. Можно назначить □ Square, ○ Circle, △ Triangle или другую кнопку. Удержание назначенной кнопки повторяет прыжок.", color = Color(0xFFB7BED1), fontSize = 12.sp)
+                    Text("По умолчанию — ✕ Cross. Можно назначить □ Square, ○ Circle, △ Triangle или другую кнопку. Назначение сохранится для будущего нативного управления. Повторные касания отключены: они не заменяют удержание кнопки.", color = Color(0xFFB7BED1), fontSize = 12.sp)
                 }
             }
 
