@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import com.xailaxpro.dualsensebridge.hid.ShizukuHidBridge
 
 private val Ink = Color(0xFF101322)
 private val Panel = Color(0xFF1C2238)
@@ -43,6 +44,7 @@ internal const val CAPTURE_JUMP = "capture_jump_button"
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ShizukuHidBridge.init(this)
         setContent { BridgeScreen(this) }
     }
 
@@ -61,10 +63,12 @@ private fun BridgeScreen(activity: MainActivity) {
     var lastTime by remember { mutableLongStateOf(0L) }
     var jumpKey by remember { mutableIntStateOf(KeyEvent.KEYCODE_BUTTON_A) }
     var capturePending by remember { mutableStateOf(false) }
+    var hidStatus by remember { mutableStateOf(ShizukuHidBridge.status) }
     val connected = controllerName != null
 
     LaunchedEffect(Unit) {
         while (true) {
+            hidStatus = ShizukuHidBridge.status
             controllerName = findController(activity)
             serviceEnabled = isServiceEnabled(activity)
             val prefs = activity.getSharedPreferences(INPUT_PREFS, Context.MODE_PRIVATE)
