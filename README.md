@@ -1,35 +1,44 @@
 # DualSense Bridge
 
-Android companion app for using a PlayStation DualSense controller in Geometry Dash.
+Android companion app for the PlayStation DualSense and Geometry Dash.
 
-## Current state
+## Current implementation status
 
-- Dashboard and DualSense device detection.
-- Controller button event monitor through Android Accessibility key filtering.
-- Button capture preference for the future mapping layer.
-- Geometry Dash launcher.
+- DualSense detection and Android key-event monitor.
+- Button capture preference for future mapping.
+- Shizuku integration and a privileged user service.
+- A /dev/uhid transport that creates a generic virtual HID gamepad.
+- A 12-byte HID report encoder for four axes, two triggers and sixteen held buttons.
+- In-app controls to request Shizuku access, create the virtual device, stop it and inspect diagnostics.
 
-**Important:** repeated synthetic touch taps have been removed. They are not equivalent to a native held gamepad button and cannot provide continuous analog stick axes. This build is a controller-event monitor, not yet a full virtual gamepad.
+**Not finished yet:** the physical DualSense event reader is not connected to the virtual HID output. The app does not yet grab the physical evdev node, prevent duplicate physical input, or forward real button/axis state to the virtual device. Therefore this branch is a virtual-HID foundation, not a finished Geometry Dash controller.
 
-## Target architecture: native virtual HID
+## Setup for the current development build
 
-The next implementation stage is based on the open-source `/dev/uhid` + Shizuku approach:
+1. Install and activate Shizuku using Android Wireless debugging (or another supported activation method).
+2. Open DualSense Bridge and grant its Shizuku permission.
+3. Tap Create HID. Android should register a separate virtual gamepad if the device firmware permits access to /dev/uhid.
+4. Check the diagnostics text. Stop the virtual device before leaving the app.
 
-1. Read the physical DualSense Bluetooth HID input, including button transitions and analog axes.
-2. Exclusively grab the physical input event node so Android does not receive duplicate input.
-3. Create a virtual Xbox Wireless HID device via `/dev/uhid` under Shizuku's shell-UID service.
-4. Forward each button press/release as a real state transition and stream analog stick values.
-5. Add editable mappings, dead-zone calibration, connection recovery, and diagnostics.
+The app currently uses a generic HID identity (VID 0x1209 / PID 0x5042). It has not yet been verified against Geometry Dash.
+
+## Next engineering stage
+
+1. Discover the DualSense event node by its USB/Bluetooth vendor and product identifiers.
+2. Read EV_KEY and EV_ABS events from the physical controller under Shizuku.
+3. Safely grab/release the event node and handle disconnects without leaving stuck buttons.
+4. Map physical button DOWN/UP states and analog axes/triggers into HID reports.
+5. Add editable mappings, dead-zone calibration, and live input diagnostics.
 
 Research references:
-- [GhostPad](https://github.com/Foxnet-Lab/GhostPad) — virtual Xbox HID over `/dev/uhid`, Shizuku, generic Bluetooth HID routing.
-- [DualSenseDeadzone](https://github.com/jkBegginer/DualSenseDeadzone) — DualSense-specific evdev capture and virtual DualSense HID research.
-- [Shizuku](https://github.com/RikkaApps/Shizuku) — privileged shell-UID bridge without root.
+- https://github.com/Foxnet-Lab/GhostPad — virtual Xbox HID over /dev/uhid, Shizuku and Bluetooth gamepad routing.
+- https://github.com/jkBegginer/DualSenseDeadzone — DualSense evdev capture and virtual HID research.
+- https://github.com/RikkaApps/Shizuku — privileged shell-UID bridge without root.
 
-## Compatibility notes
+## Compatibility
 
-This architecture requires Shizuku activation (normally via Android Wireless debugging). Whether Samsung's Android 17 firmware exposes the DualSense input nodes and permits the required evdev grab must be verified on the target Galaxy S26. A successful build alone does not prove Geometry Dash compatibility.
+Target device: Samsung Galaxy S26 / Android 17. This has not yet been tested on the target phone. Shizuku activation, /dev/uhid availability, and evdev access depend on the Android build and device policy. A successful APK build does not prove game compatibility.
 
 ## Build
 
-Open in Android Studio or run the repository's GitHub Actions workflow to build the debug APK.
+Open in Android Studio or use the GitHub Actions debug APK workflow.
