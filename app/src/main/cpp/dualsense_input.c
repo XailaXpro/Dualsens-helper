@@ -161,7 +161,6 @@ JNIEXPORT jboolean JNICALL Java_com_xailaxpro_dualsensebridge_hid_NativeDualSens
 JNIEXPORT void JNICALL Java_com_xailaxpro_dualsensebridge_hid_NativeDualSenseInput_nativeStop(JNIEnv *env, jobject thiz) {
     (void)env; (void)thiz;
     if (!atomic_exchange(&active, 0)) return;
-    if (device_fd >= 0) close(device_fd);
     pthread_join(worker, NULL);
     release_device();
 }
