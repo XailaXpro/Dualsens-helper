@@ -77,7 +77,7 @@ internal class UhidDevice {
 
     fun send(report: ByteArray) {
         synchronized(lock) {
-        val file = fd ?: return@ synchronized
+        val file = fd ?: return@synchronized
         val count = report.size.coerceAtMost(64)
         val event = ByteArray(6 + count)
         putInt(event, 0, UHID_INPUT2)
