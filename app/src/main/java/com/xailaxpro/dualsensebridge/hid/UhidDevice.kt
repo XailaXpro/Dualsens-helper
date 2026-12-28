@@ -75,8 +75,9 @@ internal class UhidDevice {
         0
     }
 
-    fun send(report: ByteArray) = synchronized(lock) {
-        val file = fd ?: return
+    fun send(report: ByteArray) {
+        synchronized(lock) {
+        val file = fd ?: return@ synchronized
         val count = report.size.coerceAtMost(64)
         val event = ByteArray(6 + count)
         putInt(event, 0, UHID_INPUT2)
@@ -85,6 +86,7 @@ internal class UhidDevice {
         System.arraycopy(report, 0, event, 6, count)
         try { Os.write(file, event, 0, event.size) }
         catch (e: ErrnoException) { error = "UHID_INPUT2: ${e.message}" }
+        }
     }
 
     fun close() = synchronized(lock) { destroyLocked() }
