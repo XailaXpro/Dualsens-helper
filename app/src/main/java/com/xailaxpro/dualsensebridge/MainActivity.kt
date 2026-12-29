@@ -11,7 +11,12 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BluetoothConnected
@@ -28,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import com.xailaxpro.dualsensebridge.hid.ShizukuHidBridge
 
 private val Ink = Color(0xFF101322)
 private val Panel = Color(0xFF1C2238)
@@ -43,6 +49,7 @@ internal const val CAPTURE_JUMP = "capture_jump_button"
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ShizukuHidBridge.init(this)
         setContent { BridgeScreen(this) }
     }
 
@@ -61,10 +68,12 @@ private fun BridgeScreen(activity: MainActivity) {
     var lastTime by remember { mutableLongStateOf(0L) }
     var jumpKey by remember { mutableIntStateOf(KeyEvent.KEYCODE_BUTTON_A) }
     var capturePending by remember { mutableStateOf(false) }
+    var hidStatus by remember { mutableStateOf(ShizukuHidBridge.status) }
     val connected = controllerName != null
 
     LaunchedEffect(Unit) {
         while (true) {
+            hidStatus = ShizukuHidBridge.status
             controllerName = findController(activity)
             serviceEnabled = isServiceEnabled(activity)
             val prefs = activity.getSharedPreferences(INPUT_PREFS, Context.MODE_PRIVATE)
@@ -87,6 +96,8 @@ private fun BridgeScreen(activity: MainActivity) {
         Column(
             modifier = Modifier.fillMaxSize()
                 .background(Brush.verticalGradient(listOf(Color(0xFF171A32), Ink, Color(0xFF111827))))
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -139,7 +150,33 @@ private fun BridgeScreen(activity: MainActivity) {
                     ) {
                         Text(if (capturePending) "НАЖМИ КНОПКУ НА DUALSENSE..." else "НАЗНАЧИТЬ КНОПКУ ПРЫЖКА")
                     }
-                    Text("По умолчанию — ✕ Cross. Можно назначить □ Square, ○ Circle, △ Triangle или другую кнопку. Удержание назначенной кнопки повторяет прыжок.", color = Color(0xFFB7BED1), fontSize = 12.sp)
+                    Text("По умолчанию — ✕ Cross. Можно назначить □ Square, ○ Circle, △ Triangle или другую кнопку. Назначение сохранится для будущего нативного управления. Повторные касания отключены: они не заменяют удержание кнопки.", color = Color(0xFFB7BED1), fontSize = 12.sp)
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("ВИРТУАЛЬНЫЙ HID • SHIZUKU", color = Cyan, fontSize = 11.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                    Text(hidStatus, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Shizuku нужен для создания отдельного виртуального геймпада через /dev/uhid. После создания HID служба пытается перехватить Bluetooth-события DualSense и передавать их виртуальному геймпаду.", color = Color(0xFFB7BED1), fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            ShizukuHidBridge.requestAccess()
+                            hidStatus = ShizukuHidBridge.status
+                        }, modifier = Modifier.weight(1f)) { Text("ДОСТУП") }
+                        Button(onClick = {
+                            ShizukuHidBridge.startVirtualPad()
+                            hidStatus = ShizukuHidBridge.status
+                        }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
+                            Text("СОЗДАТЬ HID")
+                        }
+                    }
+                    OutlinedButton(onClick = {
+                        ShizukuHidBridge.stopVirtualPad()
+                        hidStatus = ShizukuHidBridge.status
+                    }, modifier = Modifier.fillMaxWidth()) { Text("ОСТАНОВИТЬ ВИРТУАЛЬНЫЙ ГЕЙМПАД") }
+                    Text("Ввод: ${ShizukuHidBridge.inputStatus()}", color = Color(0xFF9CA3AF), fontSize = 10.sp)
+                    Text("Диагностика: ${ShizukuHidBridge.diagnostics()}", color = Color(0xFF9CA3AF), fontSize = 10.sp)
                 }
             }
 
@@ -150,7 +187,7 @@ private fun BridgeScreen(activity: MainActivity) {
                         Text("Geometry Dash", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         Text("ПРОФИЛЬ 01", color = Violet, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
-                    Text("Кнопки действия отправляют касание в игровую область. В Geometry Dash основное действие — прыжок.", color = Color(0xFFB7BED1), fontSize = 12.sp)
+                    Text("В текущей сборке добавлен экспериментальный перехват Bluetooth evdev и пересылка состояний в виртуальный HID. Переназначение кнопок и проверка всех режимов Geometry Dash ещё впереди.", color = Color(0xFFB7BED1), fontSize = 12.sp)
                 }
             }
 

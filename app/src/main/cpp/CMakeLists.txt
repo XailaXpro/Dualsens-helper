@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(dualsense_input C)
+add_library(dualsense_input SHARED dualsense_input.c)
+target_compile_options(dualsense_input PRIVATE -Wall -Wextra -O2)
+target_link_libraries(dualsense_input log)

@@ -1,2 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources><string name="app_name">DualSense Bridge</string><string name="accessibility_description">Allows DualSense controller buttons to trigger configured touch gestures while playing supported games.</string></resources>
+<resources>
+    <string name="app_name">DualSense Bridge</string>
+    <string name="accessibility_description">Monitors DualSense controller key events for button testing and configuration.</string>
+</resources>
