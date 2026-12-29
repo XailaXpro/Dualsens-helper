@@ -59,14 +59,43 @@ static void set_button(unsigned code, int down) {
     if (down) buttons |= (uint16_t)(1u << bit);
     else buttons &= (uint16_t)~(1u << bit);
 }
+#define WORD_BITS (sizeof(unsigned long) * 8)
+#define BIT_WORD(n) ((n) / WORD_BITS)
+#define BIT_MASK(n) (1UL << ((n) % WORD_BITS))
+static int test_bit(const unsigned long *bits, unsigned int bit) {
+    return (bits[BIT_WORD(bit)] & BIT_MASK(bit)) != 0;
+}
+
+/* Sony exposes several event nodes with the same device name (including
+ * touchpad-only nodes). Select only the node that actually carries gamepad
+ * buttons and the primary stick axes. */
 static int is_dualsense(int fd, char *name, size_t cap) {
     struct input_id id;
+    unsigned long ev_bits[(EV_MAX + WORD_BITS) / WORD_BITS] = {0};
+    unsigned long key_bits[(KEY_MAX + WORD_BITS) / WORD_BITS] = {0};
+    unsigned long abs_bits[(ABS_MAX + WORD_BITS) / WORD_BITS] = {0};
     memset(&id, 0, sizeof(id));
     if (ioctl(fd, EVIOCGID, &id) < 0) return 0;
     memset(name, 0, cap);
     if (ioctl(fd, EVIOCGNAME(cap - 1), name) < 0) return 0;
-    if (id.vendor == 0x054c && (id.product == 0x0ce6 || id.product == 0x0df2)) return 1;
-    return strstr(name, "DualSense") != NULL || strstr(name, "Wireless Controller") != NULL;
+
+    int sony_id = id.vendor == 0x054c &&
+        (id.product == 0x0ce6 || id.product == 0x0df2);
+    int sony_name = strstr(name, "DualSense") != NULL ||
+        strstr(name, "Wireless Controller") != NULL;
+    if (!sony_id && !sony_name) return 0;
+
+    if (ioctl(fd, EVIOCGBIT(0, sizeof(ev_bits)), ev_bits) < 0) return 0;
+    if (!test_bit(ev_bits, EV_KEY) || !test_bit(ev_bits, EV_ABS)) return 0;
+    if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(key_bits)), key_bits) < 0) return 0;
+    if (ioctl(fd, EVIOCGBIT(EV_ABS, sizeof(abs_bits)), abs_bits) < 0) return 0;
+
+    /* Require face-button events and X/Y stick axes; this rejects the
+       Wireless Controller Touchpad event node seen on some Android builds. */
+    return test_bit(key_bits, BTN_SOUTH) &&
+        test_bit(key_bits, BTN_EAST) &&
+        test_bit(abs_bits, ABS_X) &&
+        test_bit(abs_bits, ABS_Y);
 }
 static int find_device(void) {
     DIR *dir = opendir("/dev/input");
